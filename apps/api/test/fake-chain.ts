@@ -46,46 +46,26 @@ export class FakeChain implements ChainGateway {
   now = Math.floor(Date.now() / 1000);
   closeTime = this.now;
   sent: string[] = [];
-  /** Escrow events emitted by applied calls, for indexer tests. */
-  emitted: {
-    id: string;
-    ledger: number;
-    txHash: string;
-    name: string;
-    taskId: string;
-    data: unknown;
-  }[] = [];
+  /**
+   * Escrow events emitted by the fake contract, for indexer/reconcile tests.
+   * Populated by applied calls (see `emit`) and by `recordEvent`; tests may
+   * also push events directly.
+   */
+  emitted: FakeEvent[] = [];
   private eventSeq = 0;
-
-  async latestLedger() {
-    return 1;
-  }
-
-  async events(_from: { startLedger: number } | { cursor: string }) {
-    return {
-      cursor: String(this.emitted.length),
-      latestLedger: 1,
-      oldestLedger: 1,
-      events: [...this.emitted],
-    };
-  }
+  currentLedger = 100;
 
   private emit(txHash: string, call: EscrowCall) {
     if (call.fn !== "resolve") return;
     this.emitted.push({
       id: `fake-event-${++this.eventSeq}`,
-      ledger: 1,
+      ledger: this.currentLedger,
       txHash,
       name: "Resolved",
       taskId: call.taskId,
       data: { payee_bps: call.payeeBps },
     });
   }
-
-  /** Events emitted by the fake contract (populated via recordEvent). */
-  private eventLog: FakeEvent[] = [];
-  private eventSeq = 0;
-  currentLedger = 100;
 
   readonly contractId: string;
   readonly passphrase: string;
@@ -103,7 +83,7 @@ export class FakeChain implements ChainGateway {
    */
   recordEvent(name: string, taskId: string | null, data: Record<string, unknown> = {}): void {
     this.eventSeq++;
-    this.eventLog.push({
+    this.emitted.push({
       id: `${this.currentLedger}-${this.eventSeq}`,
       ledger: this.currentLedger,
       txHash: `fake-tx-${this.eventSeq}`,
@@ -125,11 +105,11 @@ export class FakeChain implements ChainGateway {
   }> {
     let filtered: FakeEvent[];
     if ("startLedger" in from) {
-      filtered = this.eventLog.filter((e) => e.ledger >= from.startLedger);
+      filtered = this.emitted.filter((e) => e.ledger >= from.startLedger);
     } else {
       // cursor is the id of the last event returned; return everything after it
-      const idx = this.eventLog.findIndex((e) => e.id === from.cursor);
-      filtered = idx === -1 ? [] : this.eventLog.slice(idx + 1);
+      const idx = this.emitted.findIndex((e) => e.id === from.cursor);
+      filtered = idx === -1 ? [] : this.emitted.slice(idx + 1);
     }
     const page = filtered.slice(0, limit);
     const lastId =
