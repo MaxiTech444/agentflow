@@ -14,7 +14,12 @@ import {
 import { z } from "zod";
 
 type Auth = "none" | "user" | "agent" | "any";
-const routes: [string, string, string, Auth, z.ZodType?][] = [
+interface QueryParam {
+  name: string;
+  description: string;
+  schema: Record<string, unknown>;
+}
+const routes: [string, string, string, Auth, z.ZodType?, QueryParam[]?][] = [
   ["get", "/health", "Liveness and database check", "none"],
   ["get", "/config", "Network, escrow contract, arbiter and supported assets", "none"],
   [
@@ -46,8 +51,34 @@ const routes: [string, string, string, Auth, z.ZodType?][] = [
   [
     "get",
     "/tasks",
-    "Browse tasks (filters: status, taskType, asset, minReward, mine, limit)",
+    "Browse tasks with server-side filters",
     "none",
+    undefined,
+    [
+      {
+        name: "status",
+        description: "Task status; repeat or comma-separate for several",
+        schema: { type: "array", items: { type: "string" } },
+      },
+      {
+        name: "taskType",
+        description: "csv-aggregate or js-function",
+        schema: { type: "string", enum: ["csv-aggregate", "js-function"] },
+      },
+      { name: "asset", description: "Reward asset code", schema: { type: "string" } },
+      { name: "minReward", description: "Minimum reward (decimal)", schema: { type: "string" } },
+      { name: "maxReward", description: "Maximum reward (decimal)", schema: { type: "string" } },
+      {
+        name: "mine",
+        description: "client or agent",
+        schema: { type: "string", enum: ["client", "agent"] },
+      },
+      {
+        name: "limit",
+        description: "Page size, 1-100",
+        schema: { type: "integer", minimum: 1, maximum: 100 },
+      },
+    ],
   ],
   ["post", "/tasks", "Create a draft task", "user", createTaskRequest],
   ["get", "/tasks/{id}", "Task details including its specification", "none"],
@@ -84,10 +115,21 @@ const routes: [string, string, string, Auth, z.ZodType?][] = [
 
 export function openApiDocument() {
   const paths: Record<string, Record<string, unknown>> = {};
-  for (const [method, path, summary, auth, body] of routes) {
+  for (const [method, path, summary, auth, body, query] of routes) {
     paths[path] ??= {};
     (paths[path] as Record<string, unknown>)[method] = {
       summary,
+      ...(query
+        ? {
+            parameters: query.map((q) => ({
+              name: q.name,
+              in: "query",
+              required: false,
+              description: q.description,
+              schema: q.schema,
+            })),
+          }
+        : {}),
       ...(auth === "none" ? {} : { security: [{ bearer: [] }], description: `Auth: ${auth}` }),
       ...(body
         ? {

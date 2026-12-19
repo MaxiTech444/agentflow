@@ -17,3 +17,26 @@ describe("explorer links", () => {
     expect(short("short", 4)).toBe("short");
   });
 });
+
+import { marketplaceQuery, parseMarketplaceFilters } from "../src/pages/Marketplace.tsx";
+
+describe("marketplace filters (#86)", () => {
+  it("defaults to open and round-trips through the URL query", () => {
+    expect(parseMarketplaceFilters(new URLSearchParams()).status).toEqual(["open"]);
+    const f = parseMarketplaceFilters(
+      new URLSearchParams("status=open&status=paid&taskType=js-function&minReward=2&maxReward=9"),
+    );
+    expect(f).toEqual({
+      status: ["open", "paid"],
+      taskType: "js-function",
+      minReward: "2",
+      maxReward: "9",
+    });
+    expect(parseMarketplaceFilters(marketplaceQuery(f))).toEqual(f);
+  });
+  it("ignores unknown statuses and types", () => {
+    const f = parseMarketplaceFilters(new URLSearchParams("status=bogus&taskType=nope"));
+    expect(f.status).toEqual([]);
+    expect(f.taskType).toBe("");
+  });
+});

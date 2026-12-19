@@ -79,14 +79,34 @@ export const createTaskRequest = z.object({
 });
 export type CreateTaskRequest = z.infer<typeof createTaskRequest>;
 
-export const taskListQuery = z.object({
-  status: z.enum(TASK_STATUSES).optional(),
-  taskType: z.enum(TASK_TYPES).optional(),
-  asset: z.string().max(12).optional(),
-  minReward: decimalAmount.optional(),
-  mine: z.enum(["client", "agent"]).optional(),
-  limit: z.coerce.number().int().min(1).max(100).default(50),
-});
+const scaledDecimal = (s: string) => {
+  const [whole, frac = ""] = s.split(".");
+  return BigInt(whole as string) * 10_000_000n + BigInt(frac.padEnd(7, "0"));
+};
+
+/** One status, a comma-separated list, or repeated `status` parameters. */
+const statusFilter = z
+  .union([z.string(), z.array(z.string())])
+  .transform((v) => (Array.isArray(v) ? v : v.split(",")).map((x) => x.trim()).filter(Boolean))
+  .pipe(z.array(z.enum(TASK_STATUSES)).min(1).max(TASK_STATUSES.length));
+
+export const taskListQuery = z
+  .object({
+    status: statusFilter.optional(),
+    taskType: z.enum(TASK_TYPES).optional(),
+    asset: z.string().max(12).optional(),
+    minReward: decimalAmount.optional(),
+    maxReward: decimalAmount.optional(),
+    mine: z.enum(["client", "agent"]).optional(),
+    limit: z.coerce.number().int().min(1).max(100).default(50),
+  })
+  .refine(
+    (q) => !q.minReward || !q.maxReward || scaledDecimal(q.minReward) <= scaledDecimal(q.maxReward),
+    {
+      message: "minReward must not exceed maxReward",
+      path: ["minReward"],
+    },
+  );
 
 export const applyRequest = z.object({ message: z.string().trim().max(1000).default("") });
 
