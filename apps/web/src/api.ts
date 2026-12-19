@@ -88,3 +88,16 @@ export interface AppConfig {
   arbiter: string;
   assets: { code: string; contractId: string; decimals: number }[];
 }
+
+export interface TaskTemplate {
+  id: string;
+  title: string;
+  description: string;
+  acceptanceCriteria: string;
+  taskType: string;
+  spec: TaskSpec;
+  reward: { asset: string; amount: string };
+  deadlineLengthSeconds: number;
+  createdAt: string;
+  updatedAt: string;
+}

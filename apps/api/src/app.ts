@@ -9,8 +9,10 @@ import {
   signedTxRequest,
   submissionRequest,
   taskListQuery,
+  taskTemplateRequest,
   tokenRequest,
   updateAgentRequest,
+  updateTaskTemplateRequest,
   uuid,
 } from "@agentflow/shared";
 import { createChallenge, type Sep10Config, verifyChallenge } from "@agentflow/stellar";
@@ -56,6 +58,13 @@ import {
   taskHistory,
   taskView,
 } from "./services/tasks.ts";
+import {
+  createTemplate,
+  deleteTemplate,
+  getTemplate,
+  listTemplates,
+  updateTemplate,
+} from "./services/templates.ts";
 
 declare module "fastify" {
   interface FastifyRequest {
@@ -386,6 +395,35 @@ export function buildApp({ config, db, chain }: AppDeps) {
     reply.status(201);
     return submission;
   });
+
+  // ----- Task templates ---------------------------------------------------------
+
+  app.post("/templates", async (req, reply) => {
+    const template = await createTemplate(
+      db,
+      config,
+      user(req),
+      parse(taskTemplateRequest, req.body),
+    );
+    reply.status(201);
+    return template;
+  });
+  app.get("/templates", async (req) => listTemplates(db, user(req)));
+  app.get("/templates/:id", async (req) =>
+    getTemplate(db, user(req), parse(idParams, req.params).id),
+  );
+  app.patch("/templates/:id", async (req) =>
+    updateTemplate(
+      db,
+      config,
+      user(req),
+      parse(idParams, req.params).id,
+      parse(updateTaskTemplateRequest, req.body),
+    ),
+  );
+  app.delete("/templates/:id", async (req) =>
+    deleteTemplate(db, user(req), parse(idParams, req.params).id),
+  );
 
   // ----- Chain operations -------------------------------------------------------
 

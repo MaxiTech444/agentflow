@@ -79,6 +79,23 @@ export const createTaskRequest = z.object({
 });
 export type CreateTaskRequest = z.infer<typeof createTaskRequest>;
 
+/**
+ * A reusable task template (#92): the task-creation fields, validated by the
+ * same schemas, with the deadline stored as a length from creation time.
+ */
+export const taskTemplateRequest = createTaskRequest
+  .pick({ title: true, description: true, acceptanceCriteria: true, spec: true, reward: true })
+  .extend({
+    deadlineLengthSeconds: z
+      .number()
+      .int()
+      .min(600)
+      .max(89 * 86_400),
+  });
+export type TaskTemplateRequest = z.infer<typeof taskTemplateRequest>;
+
+export const updateTaskTemplateRequest = taskTemplateRequest.partial();
+
 const scaledDecimal = (s: string) => {
   const [whole, frac = ""] = s.split(".");
   return BigInt(whole as string) * 10_000_000n + BigInt(frac.padEnd(7, "0"));

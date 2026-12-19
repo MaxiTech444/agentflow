@@ -1,7 +1,7 @@
 import { CSV_AGGREGATE, MAX_CSV_BYTES, parseCsv, runCsvAggregate } from "@agentflow/shared";
-import { type FormEvent, useMemo, useState } from "react";
+import { type FormEvent, useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router";
-import { ApiError, api, type Task } from "../api.ts";
+import { ApiError, api, type Task, type TaskTemplate } from "../api.ts";
 import { ErrorBox } from "../components/ui.tsx";
 import { useSession } from "../session.tsx";
 
@@ -12,6 +12,23 @@ function defaultDeadline() {
   const d = new Date(Date.now() + 3 * 86_400_000);
   d.setSeconds(0, 0);
   return new Date(d.getTime() - d.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
+}
+
+/** Form values a loaded template fills in; deadline is now + its length. */
+export function templateToForm(t: TaskTemplate, now = Date.now()) {
+  const spec = t.spec.type === "csv-aggregate" ? t.spec : null;
+  return {
+    title: t.title,
+    description: t.description,
+    criteria: t.acceptanceCriteria,
+    csv: spec?.csv ?? "",
+    groupBy: spec?.groupBy ?? "",
+    metrics: (spec?.metrics ?? []).map((m, i) => ({ id: `m${i + 1}`, column: m.column, op: m.op })),
+    decimals: spec?.decimals ?? 2,
+    amount: t.reward.amount,
+    asset: t.reward.asset,
+    deadline: new Date(now + t.deadlineLengthSeconds * 1000),
+  };
 }
 
 export function CreateTask() {
@@ -36,6 +53,9 @@ export function CreateTask() {
   const [amount, setAmount] = useState("10");
   const [asset, setAsset] = useState(config?.assets[0]?.code ?? "XLM");
   const [deadline, setDeadline] = useState(defaultDeadline);
+  const [templates, setTemplates] = useState<TaskTemplate[]>([]);
+  const [templateId, setTemplateId] = useState("");
+  const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
 
@@ -72,7 +92,57 @@ export function CreateTask() {
     }
   }, [csv, groupBy, metrics, decimals]);
 
+  useEffect(() => {
+    if (me) api<TaskTemplate[]>("GET", "/templates").then(setTemplates, () => {});
+  }, [me]);
+
   if (!me) return <p>Connect your wallet to post a task.</p>;
+
+  const loadTemplate = () => {
+    const t = templates.find((x) => x.id === templateId);
+    if (!t) return;
+    if (t.spec.type !== "csv-aggregate")
+      return setError(
+        `Template "${t.title}" is a ${t.taskType} task, which this form cannot edit yet.`,
+      );
+    const f = templateToForm(t);
+    setTitle(f.title);
+    setDescription(f.description);
+    setCriteria(f.criteria);
+    setCsv(f.csv);
+    setGroupBy(f.groupBy);
+    setMetrics(f.metrics.length ? f.metrics : metrics);
+    setDecimals(f.decimals);
+    setAmount(f.amount);
+    setAsset(f.asset);
+    setDeadline(
+      new Date(f.deadline.getTime() - f.deadline.getTimezoneOffset() * 60_000)
+        .toISOString()
+        .slice(0, 16),
+    );
+    setError(null);
+    setNotice(`Loaded template "${t.title}". Funding still happens through the normal flow.`);
+  };
+
+  const saveTemplate = async () => {
+    setError(null);
+    try {
+      const length = Math.max(600, Math.round((new Date(deadline).getTime() - Date.now()) / 1000));
+      const saved = await api<TaskTemplate>("POST", "/templates", {
+        title,
+        description,
+        acceptanceCriteria: criteria,
+        spec,
+        reward: { asset, amount },
+        deadlineLengthSeconds: length,
+      });
+      setTemplates([saved, ...templates]);
+      setTemplateId(saved.id);
+      setNotice(`Saved template "${saved.title}".`);
+    } catch (err) {
+      setError((err as Error).message);
+    }
+  };
 
   const loadFile = async (file: File | undefined) => {
     if (!file) return;
@@ -116,6 +186,26 @@ export function CreateTask() {
         only apply once the funding transaction is confirmed. Task data is public, so don't include
         secrets.
       </p>
+      <div className="filters">
+        <label>
+          Template
+          <select value={templateId} onChange={(e) => setTemplateId(e.target.value)}>
+            <option value="">choose a saved template</option>
+            {templates.map((t) => (
+              <option key={t.id} value={t.id}>
+                {t.title}
+              </option>
+            ))}
+          </select>
+        </label>
+        <button type="button" className="ghost" onClick={loadTemplate} disabled={!templateId}>
+          Load template
+        </button>
+        <button type="button" className="ghost" onClick={saveTemplate}>
+          Save current form as template
+        </button>
+      </div>
+      {notice && <p className="notice">{notice}</p>}
       <form onSubmit={submit} className="form">
         <label>
           Title

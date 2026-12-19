@@ -58,3 +58,38 @@ describe("agent profile states (#89)", () => {
     ).toBe("ready");
   });
 });
+
+import { templateToForm } from "../src/pages/CreateTask.tsx";
+
+describe("loading a template into the form (#92)", () => {
+  it("fills the form and sets the deadline from the stored length", () => {
+    const now = Date.UTC(2026, 11, 19, 12, 0, 0);
+    const f = templateToForm(
+      {
+        id: "t1",
+        title: "Weekly",
+        description: "d",
+        acceptanceCriteria: "c",
+        taskType: "csv-aggregate",
+        spec: {
+          type: "csv-aggregate",
+          version: 1,
+          csv: "region,amount\neu,1\n",
+          groupBy: "region",
+          metrics: [{ column: "amount", op: "sum" }],
+          decimals: 2,
+        },
+        reward: { asset: "XLM", amount: "12.5" },
+        deadlineLengthSeconds: 86_400,
+        createdAt: "",
+        updatedAt: "",
+      },
+      now,
+    );
+    expect(f.title).toBe("Weekly");
+    expect(f.csv).toContain("eu,1");
+    expect(f.metrics).toEqual([{ id: "m1", column: "amount", op: "sum" }]);
+    expect(f.amount).toBe("12.5");
+    expect(f.deadline.getTime()).toBe(now + 86_400_000);
+  });
+});

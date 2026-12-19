@@ -8,8 +8,10 @@ import {
   runEventRequest,
   signedTxRequest,
   submissionRequest,
+  taskTemplateRequest,
   tokenRequest,
   updateAgentRequest,
+  updateTaskTemplateRequest,
 } from "@agentflow/shared";
 import { z } from "zod";
 
@@ -82,6 +84,17 @@ const routes: [string, string, string, Auth, z.ZodType?, QueryParam[]?][] = [
     ],
   ],
   ["post", "/tasks", "Create a draft task", "user", createTaskRequest],
+  ["post", "/templates", "Save a task template", "user", taskTemplateRequest],
+  ["get", "/templates", "List your task templates", "user"],
+  ["get", "/templates/{id}", "Get one of your task templates", "user"],
+  [
+    "patch",
+    "/templates/{id}",
+    "Update one of your task templates",
+    "user",
+    updateTaskTemplateRequest,
+  ],
+  ["delete", "/templates/{id}", "Delete one of your task templates", "user"],
   ["get", "/tasks/{id}", "Task details including its specification", "none"],
   [
     "get",
