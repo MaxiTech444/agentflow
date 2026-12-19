@@ -108,6 +108,12 @@ export const taskListQuery = z
     },
   );
 
+export const arbiterDecisionsQuery = z.object({
+  task: uuid.optional(),
+  arbiter: stellarAddress.optional(),
+  limit: z.coerce.number().int().min(1).max(100).default(50),
+});
+
 export const applyRequest = z.object({ message: z.string().trim().max(1000).default("") });
 
 export const submissionRequest = z.object({

@@ -111,6 +111,26 @@ const routes: [string, string, string, Auth, z.ZodType?, QueryParam[]?][] = [
   ["get", "/chain-ops/{id}", "Status of a prepared or submitted transaction", "any"],
   ["post", "/chain-ops/{id}/signed", "Submit the signed transaction", "any", signedTxRequest],
   ["get", "/arbiter/disputes", "Open disputes (arbiter only)", "user"],
+  [
+    "get",
+    "/arbiter/decisions",
+    "Arbiter decision audit trail, newest first",
+    "none",
+    undefined,
+    [
+      {
+        name: "task",
+        description: "Filter by task id",
+        schema: { type: "string", format: "uuid" },
+      },
+      { name: "arbiter", description: "Filter by arbiter address", schema: { type: "string" } },
+      {
+        name: "limit",
+        description: "Page size, 1-100",
+        schema: { type: "integer", minimum: 1, maximum: 100 },
+      },
+    ],
+  ],
 ];
 
 export function openApiDocument() {

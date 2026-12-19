@@ -36,6 +36,41 @@ export class FakeChain implements ChainGateway {
   now = Math.floor(Date.now() / 1000);
   closeTime = this.now;
   sent: string[] = [];
+  /** Escrow events emitted by applied calls, for indexer tests. */
+  emitted: {
+    id: string;
+    ledger: number;
+    txHash: string;
+    name: string;
+    taskId: string;
+    data: unknown;
+  }[] = [];
+  private eventSeq = 0;
+
+  async latestLedger() {
+    return 1;
+  }
+
+  async events(_from: { startLedger: number } | { cursor: string }) {
+    return {
+      cursor: String(this.emitted.length),
+      latestLedger: 1,
+      oldestLedger: 1,
+      events: [...this.emitted],
+    };
+  }
+
+  private emit(txHash: string, call: EscrowCall) {
+    if (call.fn !== "resolve") return;
+    this.emitted.push({
+      id: `fake-event-${++this.eventSeq}`,
+      ledger: 1,
+      txHash,
+      name: "Resolved",
+      taskId: call.taskId,
+      data: { payee_bps: call.payeeBps },
+    });
+  }
 
   readonly contractId: string;
   readonly passphrase: string;
@@ -100,6 +135,7 @@ export class FakeChain implements ChainGateway {
     try {
       this.check(entry.source, entry.call);
       this.apply(entry.source, entry.call);
+      this.emit(hash, entry.call);
       this.results.set(hash, { status: "success", ledger: 1 });
     } catch {
       this.results.set(hash, { status: "failed", ledger: 1, detail: "txFailed" });
@@ -114,6 +150,7 @@ export class FakeChain implements ChainGateway {
   direct(source: string, call: EscrowCall) {
     this.check(source, call);
     this.apply(source, call);
+    this.emit("direct", call);
   }
 
   private fail(code: string): never {

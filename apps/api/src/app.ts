@@ -1,5 +1,6 @@
 import {
   applyRequest,
+  arbiterDecisionsQuery,
   challengeRequest,
   createTaskRequest,
   prepareChainOpRequest,
@@ -32,6 +33,7 @@ import type { Config } from "./config.ts";
 import { type Db, isUniqueViolation } from "./db/pool.ts";
 import { ApiError, badRequest, conflict, forbidden, notFound, unauthorized } from "./errors.ts";
 import { openApiDocument } from "./openapi.ts";
+import { listArbiterDecisions } from "./services/arbiter.ts";
 import {
   type ChainGateway,
   getOp,
@@ -403,6 +405,11 @@ export function buildApp({ config, db, chain }: AppDeps) {
     const { signedXdr } = parse(signedTxRequest, req.body);
     return submitSigned(db, config, chain, anyone(req), parse(idParams, req.params).id, signedXdr);
   });
+
+  // Public audit trail; rows are written only by the chain indexer.
+  app.get("/arbiter/decisions", async (req) =>
+    listArbiterDecisions(db, parse(arbiterDecisionsQuery, req.query)),
+  );
 
   app.get("/arbiter/disputes", async (req) => {
     const who = user(req);
