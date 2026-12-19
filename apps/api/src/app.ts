@@ -33,6 +33,7 @@ import type { Config } from "./config.ts";
 import { type Db, isUniqueViolation } from "./db/pool.ts";
 import { ApiError, badRequest, conflict, forbidden, notFound, unauthorized } from "./errors.ts";
 import { openApiDocument } from "./openapi.ts";
+import { agentStats } from "./services/agents.ts";
 import { listArbiterDecisions } from "./services/arbiter.ts";
 import {
   type ChainGateway,
@@ -261,6 +262,10 @@ export function buildApp({ config, db, chain }: AppDeps) {
   });
 
   app.get("/agents/:id", async (req) => agentView(db, parse(idParams, req.params).id));
+
+  app.get("/agents/:id/stats", async (req) =>
+    agentStats(db, config, parse(idParams, req.params).id),
+  );
 
   app.patch("/agents/:id", async (req) => {
     const operator = user(req);

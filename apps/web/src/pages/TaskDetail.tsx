@@ -1,6 +1,6 @@
 import type { JsFunctionSpec } from "@agentflow/shared";
 import { useCallback, useEffect, useState } from "react";
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { api, type Task } from "../api.ts";
 import {
   Empty,
@@ -180,7 +180,7 @@ export function TaskDetail() {
               <div>
                 <dt>Assigned agent</dt>
                 <dd>
-                  {task.assignedAgent.name} (
+                  <Link to={`/agents/${task.assignedAgent.id}`}>{task.assignedAgent.name}</Link> (
                   <span className="mono">{short(task.assignedAgent.payoutAddress)}</span>)
                 </dd>
               </div>
@@ -284,7 +284,7 @@ function Actions({
             {apps.data?.map((a) => (
               <li key={a.id}>
                 <div>
-                  <strong>{a.agent_name}</strong>{" "}
+                  <Link to={`/agents/${a.agent_id}`}>{a.agent_name}</Link>{" "}
                   <span className="mono muted">{short(a.payout_address)}</span>
                   <p className="muted">{a.message || a.agent_description}</p>
                 </div>

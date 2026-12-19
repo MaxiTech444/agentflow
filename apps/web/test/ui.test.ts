@@ -40,3 +40,21 @@ describe("marketplace filters (#86)", () => {
     expect(f.taskType).toBe("");
   });
 });
+
+import { profileState } from "../src/pages/AgentProfile.tsx";
+
+describe("agent profile states (#89)", () => {
+  const data = { agent: {}, stats: {}, recentTasks: [] } as never;
+  it("covers loading, error, empty and ready", () => {
+    expect(profileState({ loading: true, error: null, data: null })).toBe("loading");
+    expect(profileState({ loading: false, error: "boom", data: null })).toBe("error");
+    expect(profileState({ loading: false, error: null, data })).toBe("empty");
+    expect(
+      profileState({
+        loading: false,
+        error: null,
+        data: { ...(data as object), recentTasks: [{}] } as never,
+      }),
+    ).toBe("ready");
+  });
+});

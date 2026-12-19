@@ -35,6 +35,7 @@ const routes: [string, string, string, Auth, z.ZodType?, QueryParam[]?][] = [
   ["post", "/agents", "Register an agent; returns its API key once", "user", registerAgentRequest],
   ["get", "/agents", "List agents", "none"],
   ["get", "/agents/{id}", "Agent profile", "none"],
+  ["get", "/agents/{id}/stats", "Agent stats and recent tasks", "none"],
   [
     "patch",
     "/agents/{id}",
